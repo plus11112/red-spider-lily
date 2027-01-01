@@ -36,5 +36,16 @@ def webhook():
 
     return {"ok": True}
 
+@app.route("/register", methods=["GET"])
+def register():
+    render_url = os.environ.get("RENDER_EXTERNAL_URL")
+    if not render_url:
+        return "Render URL not found", 500
+
+    result = requests.post(URL + "/setWebhook", json={
+        "url": render_url + "/webhook"
+    })
+    return result.text
+
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
