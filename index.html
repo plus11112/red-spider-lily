@@ -1,0 +1,228 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Red Spider Lily 3D</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #000;
+}
+</style>
+</head>
+<body>
+<canvas id="flower"></canvas>
+
+<script>
+const canvas = document.getElementById("flower");
+const ctx = canvas.getContext("2d", { alpha: false });
+
+let W, H, DPR;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * DPR;
+  canvas.height = H * DPR;
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+resize();
+window.addEventListener("resize", resize);
+
+const particles = [];
+const rand = (a,b) => a + Math.random() * (b-a);
+const TAU = Math.PI * 2;
+
+// Создаём объёмные лепестки из точек
+const PETALS = 10;
+const PER_PETAL = 650;
+
+for (let p = 0; p < PETALS; p++) {
+  const angle = p * TAU / PETALS;
+
+  for (let i = 0; i < PER_PETAL; i++) {
+    const t = Math.random() * 0.98 + 0.01;
+    const s = rand(-1,1);
+
+    const width = 0.43 * Math.pow(Math.sin(Math.PI*t),0.72);
+    const side = s * width;
+
+    const r = 0.12 + t * 1.55;
+    const bend = 0.18 * Math.sin(t * Math.PI * 1.5);
+    const curl = 0.25 * Math.sin(t * Math.PI * 2 + p);
+
+    const localX = r;
+    const localY = side + bend;
+    const localZ =
+      0.28 * Math.sin(t * Math.PI) +
+      curl * side +
+      0.13 * Math.sin(t * 8 + p) * Math.abs(s);
+
+    const twist = 0.12 * Math.sin(t * 5 + p);
+
+    const x = localX * Math.cos(angle) -
+              localY * Math.sin(angle);
+    const y = localX * Math.sin(angle) +
+              localY * Math.cos(angle);
+
+    particles.push({
+      x, y, z: localZ + twist,
+      scatter: rand(1.3,3.8),
+      dx: rand(-1,1),
+      dy: rand(-1,1),
+      dz: rand(-1,1),
+      size: rand(0.65,1.65),
+      phase: rand(0,TAU),
+      red: rand(180,255)
+    });
+  }
+}
+
+// Изящные длинные тычинки с яркими кончиками
+for (let j = 0; j < 11; j++) {
+  const angle = j * TAU / 11;
+
+  for (let i = 0; i < 115; i++) {
+    const t = i / 114;
+    const r = 0.15 + t * 1.75;
+
+    const x = Math.cos(angle + t*0.25) * r;
+    const y = Math.sin(angle + t*0.25) * r;
+    const z = 0.12 + 0.52*Math.sin(t*Math.PI*0.75)
+              + 0.18*t;
+
+    particles.push({
+      x, y, z,
+      scatter: rand(1.5,4),
+      dx: rand(-1,1),
+      dy: rand(-1,1),
+      dz: rand(-1,1),
+      size: rand(0.7,1.4),
+      phase: rand(0,TAU),
+      red: rand(190,255)
+    });
+  }
+}
+
+// Плотная светящаяся сердцевина
+for (let i = 0; i < 700; i++) {
+  const a = rand(0,TAU);
+  const r = Math.random()*0.32;
+
+  particles.push({
+    x: Math.cos(a)*r,
+    y: Math.sin(a)*r,
+    z: rand(-0.15,0.3),
+    scatter: rand(1.5,3),
+    dx: rand(-1,1),
+    dy: rand(-1,1),
+    dz: rand(-1,1),
+    size: rand(0.7,1.7),
+    phase: rand(0,TAU),
+    red: rand(190,255)
+  });
+}
+
+function smooth(t) {
+  return t*t*(3-2*t);
+}
+
+function draw(now) {
+  requestAnimationFrame(draw);
+
+  const time = now / 1000;
+  const cycle = time % 9.2;
+
+  // Появление, вращение и рассыпание
+  let formation = 1;
+
+  if (cycle < 2.5) {
+    formation = smooth(cycle / 2.5);
+  } else if (cycle < 5.7) {
+    formation = 1;
+  } else if (cycle < 7.7) {
+    formation = 1 - smooth((cycle-5.7)/2);
+  } else {
+    formation = 0;
+  }
+
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0,0,W,H);
+
+  const rotation = time * 0.42;
+  const tilt = Math.sin(time*0.35)*0.20;
+
+  const scale = Math.min(W,H) * 0.235;
+  const centerX = W/2;
+  const centerY = H/2;
+
+  const rendered = [];
+
+  for (const p of particles) {
+    const pulse = 1 + Math.sin(time*1.7+p.phase)*0.025;
+
+    // Рассыпание частиц в пространстве
+    const spread = (1-formation)*p.scatter;
+
+    let x = p.x*formation + p.dx*spread;
+    let y = p.y*formation + p.dy*spread;
+    let z = p.z*formation + p.dz*spread;
+
+    x *= pulse;
+    y *= pulse;
+
+    // Поворот вокруг вертикальной оси
+    const rx = x*Math.cos(rotation) - z*Math.sin(rotation);
+    const rz = x*Math.sin(rotation) + z*Math.cos(rotation);
+
+    // Небольшой наклон для настоящего 3D-объёма
+    const ry = y*Math.cos(tilt) - rz*Math.sin(tilt);
+    const depth = y*Math.sin(tilt) + rz*Math.cos(tilt);
+
+    const perspective = 4.8 / (4.8 + depth*0.22);
+
+    rendered.push({
+      x: centerX + rx*scale*perspective,
+      y: centerY + ry*scale*perspective,
+      depth,
+      size: p.size*perspective,
+      red: p.red,
+      alpha: formation*0.92 + 0.08
+    });
+  }
+
+  // Рисуем дальние точки первыми
+  rendered.sort((a,b) => a.depth-b.depth);
+
+  for (const p of rendered) {
+    const depthLight = Math.max(0.55,Math.min(1.2,1-p.depth*0.035));
+    const flicker = 0.82 + Math.sin(time*2.2+p.x*0.01)*0.18;
+    const alpha = p.alpha * depthLight * flicker;
+
+    const radius = Math.max(0.45,p.size*1.15);
+
+    ctx.fillStyle =
+      `rgba(255,${Math.floor(p.red*0.13)},${Math.floor(p.red*0.10)},${alpha})`;
+
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,radius,0,TAU);
+    ctx.fill();
+  }
+}
+
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
